@@ -1,0 +1,35 @@
+{
+  "inputDir": "./fixtures",
+  "outputDir": "./output",
+  "recursive": true,
+  "rename": {
+    "enabled": true,
+    "mode": "copy",
+    "template": "{开票日期}_{项目名称}_{发票总价}_{销售方}_{发票号码}"
+  },
+  "ocr": {
+    "enabled": true,
+    "language": "chi_sim+eng"
+  },
+  "verification": {
+    "enabled": false,
+    "route": "official-public",
+    "browser": "msedge",
+    "headless": false,
+    "timeoutMs": 600000,
+    "privateSystem": {
+      "adapterPath": "./adapters/private-tax-verifier.example.js",
+      "systemName": "示例税务系统",
+      "baseUrl": "https://tax.example.com",
+      "loginUrl": "https://tax.example.com/login",
+      "verifyUrl": "https://tax.example.com/invoice/verify",
+      "username": "",
+      "password": "",
+      "storageStatePath": "",
+      "extraConfig": {
+        "tenantId": "",
+        "selectors": {}
+      }
+    }
+  }
+}

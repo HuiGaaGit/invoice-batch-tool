@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>发票整理台</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="control-panel">
+      <div class="brand-block">
+        <p class="eyebrow">Invoice Workbench</p>
+        <h1>发票整理台</h1>
+        <p class="subcopy">批量识别、查重标记、人工验真接力、重命名与汇总输出都在同一个桌面窗口内完成。</p>
+      </div>
+
+      <section class="panel-card">
+        <h2>目录</h2>
+        <label>输入目录</label>
+        <div class="path-row">
+          <input id="inputDir" type="text" placeholder="选择待处理发票目录">
+          <button id="pickInputBtn" class="ghost-btn">选择</button>
+        </div>
+
+        <label>输出目录</label>
+        <div class="path-row">
+          <input id="outputDir" type="text" placeholder="选择输出目录">
+          <button id="pickOutputBtn" class="ghost-btn">选择</button>
+        </div>
+
+        <label>已有汇总</label>
+        <div class="path-row">
+          <input id="summaryPath" type="text" placeholder="需要单独重跑验真时再选择">
+          <button id="pickSummaryBtn" class="ghost-btn">选择</button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <h2>处理选项</h2>
+        <div class="toggle-grid">
+          <label class="switch-line"><input id="recursive" type="checkbox" checked>递归扫描子目录</label>
+          <label class="switch-line"><input id="ocrEnabled" type="checkbox" checked>图片启用 OCR</label>
+          <label class="switch-line"><input id="renameEnabled" type="checkbox" checked>生成重命名副本</label>
+          <label class="switch-line"><input id="verifyEnabled" type="checkbox">扫描后直接进入验真流程</label>
+        </div>
+
+        <label>验真路线</label>
+        <select id="verifyRoute">
+          <option value="official-public">税局公网查验平台（人工验证码）</option>
+          <option value="private-system">自有税务系统适配器（可全自动）</option>
+        </select>
+
+        <div id="adapterConfigBlock" class="hidden-block">
+          <label>适配器脚本路径</label>
+          <div class="path-row">
+            <input id="adapterPath" type="text" placeholder="选择自有税务系统适配器脚本 (.js)">
+            <button id="pickAdapterBtn" class="ghost-btn">选择</button>
+          </div>
+          <p class="field-hint">适配器需要导出 `verifyRecord({ record, index, total, options, emit })`，这样才能把你的自有税务系统接进来。</p>
+
+          <div class="config-divider">网页系统配置</div>
+
+          <label>系统名称</label>
+          <input id="privateSystemName" type="text" placeholder="例如：企业税务门户">
+
+          <label>系统入口地址</label>
+          <input id="privateBaseUrl" type="text" placeholder="https://tax.example.com">
+
+          <label>登录页地址</label>
+          <input id="privateLoginUrl" type="text" placeholder="https://tax.example.com/login">
+
+          <label>查验页地址</label>
+          <input id="privateVerifyUrl" type="text" placeholder="https://tax.example.com/invoice/verify">
+
+          <label>用户名</label>
+          <input id="privateUsername" type="text" placeholder="网页登录账号">
+
+          <label>密码</label>
+          <input id="privatePassword" type="password" placeholder="网页登录密码，可留空">
+
+          <label>已登录状态文件</label>
+          <div class="path-row">
+            <input id="privateStorageStatePath" type="text" placeholder="Playwright storageState.json，可留空">
+            <button id="pickStorageBtn" class="ghost-btn">选择</button>
+          </div>
+
+          <label>额外参数 JSON</label>
+          <textarea id="privateExtraConfig" rows="6" placeholder='例如：{"tenantId":"demo","selectors":{"loginButton":"#login"}}'></textarea>
+          <p class="field-hint">这里适合放租户 ID、选择器、请求头、接口路径等系统专用参数；主程序不会写死消费它们，而是原样交给适配器。</p>
+        </div>
+
+        <label>重命名模板方案</label>
+        <select id="renameTemplatePreset">
+          <option value="default">默认模板</option>
+          <option value="custom">自定义模板</option>
+        </select>
+
+        <label>模板内容</label>
+        <input id="renameTemplate" type="text" value="{开票日期}_{项目名称}_{发票总价}_{销售方}_{发票号码}">
+        <div class="template-chip-panel">
+          <div id="renameFieldButtons" class="template-chip-list"></div>
+        </div>
+        <p class="field-hint">默认模板会锁定为推荐命名规则；切换到“自定义模板”后可直接编辑。点击下方中文字段可自动插入占位符，不用手打。</p>
+
+        <label>重命名模式</label>
+        <select id="renameMode">
+          <option value="copy">copy: 保留原文件</option>
+          <option value="move">move: 直接移动并改名</option>
+        </select>
+      </section>
+
+      <section class="panel-card action-card">
+        <button id="runBtn" class="primary-btn">开始扫描</button>
+        <button id="scanVerifyBtn" class="secondary-btn">扫描并进入验真</button>
+        <button id="verifySummaryBtn" class="ghost-btn">仅对已有 summary 重跑验真</button>
+        <button id="openExcelBtn" class="ghost-btn">打开Excel汇总</button>
+        <button id="openOutputBtn" class="ghost-btn">打开输出目录</button>
+      </section>
+    </aside>
+
+    <main class="workspace">
+      <section class="hero-strip">
+        <div>
+          <p class="eyebrow">Real-time Status</p>
+          <h2 id="statusTitle">等待开始</h2>
+          <p id="statusText">选择目录后开始处理。验真阶段支持税局公网查验和自有税务系统两条路线，前者在浏览器里输验证码后会自动继续。</p>
+        </div>
+        <div class="progress-box">
+          <div class="progress-meta">
+            <span id="progressPhase">空闲</span>
+            <span id="progressCount">0 / 0</span>
+          </div>
+          <div class="progress-bar"><span id="progressBar"></span></div>
+        </div>
+      </section>
+
+      <section class="summary-grid">
+        <article class="summary-card"><span>总文件数</span><strong id="sumTotal">0</strong></article>
+        <article class="summary-card"><span>核心识别成功</span><strong id="sumIdentified">0</strong></article>
+        <article class="summary-card"><span>重复文件数</span><strong id="sumDuplicateFiles">0</strong></article>
+        <article class="summary-card"><span>重复组数</span><strong id="sumDuplicateGroups">0</strong></article>
+        <article class="summary-card"><span>已完成验真</span><strong id="sumVerified">0</strong></article>
+      </section>
+
+      <section class="content-grid">
+        <div class="data-panel">
+          <div class="section-head">
+            <h3>识别结果</h3>
+            <select id="recordFilter">
+              <option value="all">全部</option>
+              <option value="duplicate">仅重复</option>
+              <option value="identified">仅识别成功</option>
+              <option value="unidentified">仅识别失败</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>文件</th>
+                  <th>代码</th>
+                  <th>号码</th>
+                  <th>日期</th>
+                  <th>不含税</th>
+                  <th>价税合计</th>
+                  <th>查重</th>
+                  <th>验真</th>
+                </tr>
+              </thead>
+              <tbody id="recordTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <div class="detail-panel">
+            <div class="section-head"><h3>明细</h3></div>
+            <div id="detailView" class="detail-view">选择一条记录查看详情。</div>
+          </div>
+
+          <div class="log-panel">
+            <div class="section-head"><h3>运行日志</h3></div>
+            <div id="logView" class="log-view"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="verifyModal" class="modal hidden">
+    <div class="modal-card">
+      <p class="eyebrow">Manual Verification</p>
+      <h3 id="verifyTitle">等待税局返回结果</h3>
+      <p id="verifyText"></p>
+      <div class="modal-actions">
+        <button id="openVerifyShotBtn" class="ghost-btn">打开预填截图</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./renderer.js"></script>
+</body>
+</html>

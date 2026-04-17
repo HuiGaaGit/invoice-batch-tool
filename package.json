@@ -1,0 +1,75 @@
+{
+  "name": "invoice-batch-tool",
+  "version": "0.1.0",
+  "private": true,
+  "description": "批量识别发票、辅助官方验真、重命名文件并生成汇总文档的 CLI 工具",
+  "main": "desktop/main.js",
+  "scripts": {
+    "scan": "node src/cli.js scan",
+    "run": "node src/cli.js run",
+    "verify": "node src/cli.js verify",
+    "test": "node test/run-tests.js",
+    "app": "electron .",
+    "dist:win": "electron-builder --win portable"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "jimp": "^0.22.12",
+    "jsqr": "^1.4.0",
+    "pdfjs-dist": "^3.11.174",
+    "playwright-core": "^1.54.1",
+    "tesseract.js": "^5.1.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "app-builder-bin": "^4.2.0",
+    "electron": "^36.2.1",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "cn.skillhub.invoicebatchtool",
+    "productName": "发票整理台",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "src/**/*",
+      "adapters/**/*",
+      "package.json",
+      "!test{,/**/*}",
+      "!fixtures{,/**/*}",
+      "!sample-output-*{,/**/*}",
+      "!output-*{,/**/*}",
+      "!last-error.log"
+    ],
+    "extraResources": [
+      {
+        "from": "chi_sim.traineddata",
+        "to": "ocr/chi_sim.traineddata"
+      },
+      {
+        "from": "eng.traineddata",
+        "to": "ocr/eng.traineddata"
+      },
+      {
+        "from": "invoice-tool.config.example.json",
+        "to": "invoice-tool.config.example.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    }
+  }
+}
